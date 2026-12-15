@@ -35,6 +35,8 @@ Apri `http://localhost:5173` nel browser.
 
 1. Crea un account su [supabase.com](https://supabase.com) e poi un nuovo progetto. Come regione scegli quella europea più vicina (es. Frankfurt).
 2. Vai su **SQL Editor → New query**, incolla tutto il contenuto di `supabase/schema.sql` e premi **Run**.
+   Poi fai lo stesso con `supabase/sicurezza.sql`, che aggiunge le protezioni descritte più sotto.
+   Infine vai su **Authentication → Auth Hooks → Add hook → Before User Created hook**, scegli **Postgres**, lo schema `public` e la funzione `hook_solo_unisa`, e premi **Create hook**: da quel momento si possono registrare solo mail universitarie.
 3. Vai su **Project Settings → API** e copia **Project URL** e la chiave **anon public** in `js/config.js`:
    ```js
    SUPABASE_URL: 'https://xxxx.supabase.co',
@@ -71,6 +73,16 @@ Regole: tutti possono leggere. Chi ha la mail universitaria può aggiungere, spo
 Sul piano gratuito, Supabase mette in pausa un progetto se resta inattivo per una settimana. In `.github/workflows/` c'è un job che lo interroga due volte a settimana. Legge indirizzo e chiave pubblica da `js/config.js`, quindi non serve configurare nulla.
 
 GitHub sospende i job programmati nei repository fermi da 60 giorni: basta un commit ogni tanto, oppure riattivarlo dalla scheda **Actions**.
+
+## Sicurezza
+
+- **Iscrizioni:** sono accettate solo le mail `@studenti.unisa.it` e `@unisa.it`. Il filtro sta sul server (hook `hook_solo_unisa`), quindi non si aggira chiamando Supabase direttamente.
+- **Regole del database (RLS):** tutti leggono, solo gli studenti scrivono, e ognuno può eliminare soltanto i propri punti con meno di 3 conferme.
+- **Autore protetto:** l'autore e la data di creazione di un punto non si possono modificare.
+- **Limiti per persona:** al massimo 30 nuovi punti e 60 modifiche all'ora.
+- **Storico:** ogni creazione, modifica ed eliminazione di punti ed edifici finisce in `storico`, che si può solo leggere.
+- **Content Security Policy:** in `index.html` c'è una policy che permette alla pagina di caricare codice solo da sé stessa e da cdn.jsdelivr.net, e di collegarsi solo a OpenFreeMap, Supabase e Overpass. Se aggiungi un servizio esterno, ricordati di autorizzarlo lì.
+- **Chiavi:** nel sito va solo la chiave *publishable*, mai quella *secret*.
 
 ## Come funziona
 

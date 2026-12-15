@@ -58,7 +58,8 @@ async function start() {
     $('load').classList.add('out');
   } catch (e) {
     console.error(e);
-    $('load').innerHTML = `<div><h1>Campus 3D</h1><p>Non riesco a caricare il campus: ${esc(e.message)}</p><button onclick="location.reload()">Riprova</button></div>`;
+    $('load').innerHTML = `<div><h1>Campus 3D</h1><p>Non riesco a caricare il campus: ${esc(e.message)}</p><button id="retry">Riprova</button></div>`;
+    $('retry').addEventListener('click', () => location.reload());
   }
 }
 
