@@ -1,0 +1,9 @@
+{
+  "name": "campus3d-unisa",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "importa-osm": "node scripts/importa-osm.mjs",
+    "avvia": "npx --yes serve -l 5173 ."
+  }
+}

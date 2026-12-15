@@ -1,0 +1,11 @@
+{
+  "name": "Campus 3D · Fisciano",
+  "short_name": "Campus 3D",
+  "description": "Trova la tua aula nel campus di Fisciano, con i piani in 3D e il percorso a piedi.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#1240e0",
+  "theme_color": "#1240e0",
+  "lang": "it",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

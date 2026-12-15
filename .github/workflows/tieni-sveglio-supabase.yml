@@ -1,0 +1,20 @@
+# Il piano gratuito di Supabase mette in pausa i progetti senza attività per una settimana.
+# Questo job interroga il database due volte a settimana per tenerlo attivo.
+# Richiede i segreti SUPABASE_URL e SUPABASE_ANON_KEY (Settings → Secrets and variables → Actions).
+name: Tieni sveglio Supabase
+on:
+  schedule:
+    - cron: '17 6 * * 1,4'
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Interroga il database
+        env:
+          URL: ${{ secrets.SUPABASE_URL }}
+          KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$URL" ]; then echo "Segreti non impostati: salto."; exit 0; fi
+          curl -fsS "$URL/rest/v1/punti?select=id&limit=1" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" > /dev/null
+          echo "Database interrogato."

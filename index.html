@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Campus 3D · Fisciano</title>
+<meta name="description" content="Mappa 3D del campus di Fisciano: trova la tua aula, guarda i piani degli edifici e ottieni il percorso a piedi, anche senza GPS. Le aule le segnano gli studenti.">
+<meta name="theme-color" content="#1240e0">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@6.20.0/dist/maplibre-gl.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<main id="map" aria-label="Mappa 3D del campus"></main>
+
+<div class="ov">
+  <div class="sc">
+    <div class="sbar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+      <input id="q" type="search" placeholder="Cerca un'aula o un edificio" autocomplete="off" aria-label="Cerca un'aula o un edificio" aria-controls="res">
+      <button id="acc" class="acc" aria-label="Account">?</button>
+    </div>
+    <ul id="res" class="res" role="listbox" hidden></ul>
+  </div>
+  <div id="floors" role="group" aria-label="Piani dell'edificio" hidden></div>
+</div>
+
+<section id="sheet" aria-live="polite">
+  <button id="grab" aria-label="Riduci o espandi il pannello"><span></span></button>
+  <div id="sc"></div>
+</section>
+<div id="toast" role="status"></div>
+<div id="load"><div><h1>Campus 3D</h1><p id="loadmsg">Carico la mappa…</p></div></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
