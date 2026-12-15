@@ -68,12 +68,9 @@ Regole: tutti possono leggere. Chi ha la mail universitaria può aggiungere, spo
 
 ### Tenere sveglio il database
 
-Sul piano gratuito, Supabase mette in pausa un progetto se resta inattivo per una settimana. In `.github/workflows/` c'è un job che lo interroga due volte a settimana. Per attivarlo:
+Sul piano gratuito, Supabase mette in pausa un progetto se resta inattivo per una settimana. In `.github/workflows/` c'è un job che lo interroga due volte a settimana. Legge indirizzo e chiave pubblica da `js/config.js`, quindi non serve configurare nulla.
 
-1. Vai su **Settings → Secrets and variables → Actions** del repository.
-2. Aggiungi `SUPABASE_URL` e `SUPABASE_ANON_KEY`.
-
-GitHub sospende i job programmati nei repository fermi da 60 giorni: basta un commit ogni tanto.
+GitHub sospende i job programmati nei repository fermi da 60 giorni: basta un commit ogni tanto, oppure riattivarlo dalla scheda **Actions**.
 
 ## Come funziona
 
