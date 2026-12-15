@@ -7,6 +7,9 @@ Questa è una web app per orientarsi nel campus UNISA di Fisciano:
 - **Aule segnate dagli studenti:** aule, laboratori, scale, ascensori, ingressi e bagni. Ogni punto può essere confermato, spostato o corretto da altri studenti.
 - **Percorso a piedi:** viali, ingresso, corridoio e scale, con le indicazioni passo passo. Puoi chiedere di evitare le scale.
 - **Partenza anche senza GPS:** tocchi la mappa, scegli una fermata o parti da un'aula.
+- **Funziona offline:** dopo la prima visita, mappa, aule e percorsi restano consultabili anche senza rete.
+- **QR code stampabili:** per ogni aula c'è un QR «Portami qui»; per ogni ingresso anche un QR «Sei qui», che imposta la partenza quando lo scansioni.
+- **Memoria:** il sito ricorda la partenza e mostra le aule aperte di recente.
 - **Costo zero:** GitHub Pages, Supabase (piano gratuito), OpenFreeMap e OpenStreetMap.
 
 Il sito è statico: niente da compilare e nessun server da gestire.
@@ -97,11 +100,19 @@ js/graph.js    grafo dei percorsi e algoritmo di Dijkstra, testo delle indicazio
 js/scene.js    livello Three.js sopra MapLibre: piani esplosi, aule, percorso
 js/store.js    salvataggio su Supabase o nel browser
 js/main.js     interfaccia
+js/qr.js       QR code
+sw.js          funzionamento offline (service worker)
+vendor/        MapLibre, Three.js (solo le parti usate), supabase-js, qrcode-generator
+fonts/         Inter e Space Grotesk (licenza OFL)
 ```
+
+Tutte le librerie e i font sono serviti dal sito stesso: nessun CDN esterno e nessuna richiesta a Google Fonts.
+**Quando modifichi i file del sito, aumenta `VERSIONE` in `sw.js`** (es. `campus3d-v4`): così i telefoni scaricano la nuova versione invece di tenere quella salvata.
 
 - **Esterno:** i viali e i sentieri di OSM diventano un grafo. Le gradinate (`highway=steps`) si saltano se scegli «Evita le scale».
 - **Interno:** ogni edificio ha un corridoio immaginario lungo il suo asse principale. Ogni punto segnato si aggancia al corridoio, e scale e ascensori collegano i piani.
 - **Dati stimati:** finché nessuno li segna, le scale sono «presunte» (a un'estremità del corridoio) e l'ingresso è il punto del perimetro più vicino a un viale. Segnarli migliora subito i percorsi.
+- **Link diretti:** `#p-<id>` apre un punto, mentre `#da-<id>` imposta la partenza da quel punto (è il link del QR «Sei qui»).
 - **Link condivisibili:** ogni aula ha un link diretto (pulsante «Condividi»), da mandare ai compagni o da stampare come QR code accanto alla porta.
 
 ## Limiti noti e prossimi passi
@@ -109,11 +120,11 @@ js/main.js     interfaccia
 - I piani interrati non sono ancora gestiti (il piano più basso è il piano terra).
 - Il corridoio è un'approssimazione. Per edifici molto articolati si potranno disegnare i corridoi veri piano per piano.
 - I nomi degli edifici dipendono da OpenStreetMap. Se mancano, puoi correggerli dall'app («Modifica edificio») oppure aggiungerli direttamente su [openstreetmap.org](https://www.openstreetmap.org): così migliorano per tutti.
-- Idee: QR code agli ingressi per impostare la partenza con una scansione, orari delle lezioni per aula, pagina di moderazione basata su `storico`.
+- Idee: orari delle lezioni per aula, pagina di moderazione basata su `storico`, piani interrati.
 
 ## Licenze e crediti
 
 - Dati della mappa © [contributori di OpenStreetMap](https://www.openstreetmap.org/copyright), licenza ODbL. L'attribuzione è già visibile nell'app.
 - Tile di [OpenFreeMap](https://openfreemap.org).
-- Librerie: MapLibre GL JS, Three.js, supabase-js.
+- Librerie: MapLibre GL JS (BSD-3), Three.js (MIT), supabase-js (MIT), qrcode-generator (MIT). Font: Inter e Space Grotesk (SIL OFL 1.1).
 - Il progetto non è affiliato all'Università degli Studi di Salerno: non usare logo e nome ufficiale senza autorizzazione.

@@ -28,16 +28,27 @@ function localStore(CONFIG, onChange) {
 }
 
 async function cloudStore(CONFIG, onChange) {
-  const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm');
+  const { createClient } = await import('../vendor/supabase.mjs');
   const sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
-  let points = [], edifici = {}, mine = new Set(), user = null;
+  let points = [], edifici = {}, mine = new Set(), user = null, offline = null;
+  const COPIA = 'campus3d.copia.v1';
   const err = r => { if (r.error) throw new Error(r.error.message); return r.data; };
 
   async function load() {
-    const [p, e] = await Promise.all([sb.from('punti_con_conferme').select('*'), sb.from('edifici').select('*')]);
-    points = err(p); edifici = Object.fromEntries(err(e).map(x => [x.osm_id, x]));
-    mine = new Set();
-    if (user) mine = new Set(err(await sb.from('conferme').select('punto_id').eq('utente', user.id)).map(r => r.punto_id));
+    try {
+      const [p, e] = await Promise.all([sb.from('punti_con_conferme').select('*'), sb.from('edifici').select('*')]);
+      points = err(p); edifici = Object.fromEntries(err(e).map(x => [x.osm_id, x]));
+      mine = new Set();
+      if (user) mine = new Set(err(await sb.from('conferme').select('punto_id').eq('utente', user.id)).map(r => r.punto_id));
+      offline = null;
+      try { localStorage.setItem(COPIA, JSON.stringify({ points, edifici, il: Date.now() })); } catch (x) { /* spazio pieno */ }
+    } catch (e) {
+      // Senza rete: si usa l'ultima copia salvata, se c'è
+      let c = null;
+      try { c = JSON.parse(localStorage.getItem(COPIA)); } catch (x) { /* niente copia */ }
+      if (!c) throw e;
+      points = c.points; edifici = c.edifici; offline = c.il;
+    }
     onChange();
   }
 
@@ -58,6 +69,7 @@ async function cloudStore(CONFIG, onChange) {
   return {
     mode: 'cloud',
     get user() { return user; },
+    get offline() { return offline; },
     canEdit: () => !!user && emailOk(user.email, CONFIG.EMAIL_DOMAINS),
     load,
     get points() { return points.map(p => ({ ...p, mine: mine.has(p.id), own: !!user && p.creato_da === user.id })); },

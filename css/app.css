@@ -1,3 +1,8 @@
+@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/inter-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-style:normal;font-weight:500;font-display:swap;src:url(../fonts/inter-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url(../fonts/inter-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-style:normal;font-weight:700;font-display:swap;src:url(../fonts/inter-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:600;font-display:swap;src:url(../fonts/space-grotesk-latin-600-normal.woff2) format('woff2')}
 :root{color-scheme:light;--bg:#fff;--ink:#0b0d14;--mut:#5b6580;--pale:#f1f4fd;--line:#e3e8f5;--co:#1240e0;--ac:#ff4d00;--ok:#1fa35b;--sh:0 4px 20px #0b0d1424;--sheet:0px}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
@@ -97,3 +102,20 @@ label.f{display:block;font-size:13px;color:var(--mut);font-weight:600;margin-top
 #load p{margin:0;opacity:.9}
 #load button{margin-top:16px;background:#fff;color:var(--co)}
 #load.out{opacity:0;pointer-events:none}
+
+/* QR code */
+.qrcard{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:16px;border:1px solid var(--line);border-radius:16px;margin-top:12px;background:#fff}
+.qrimg{width:min(220px,62vw)}
+.qrimg svg{width:100%;height:auto;display:block}
+.qrcard b{font:600 20px/1.2 'Space Grotesk',sans-serif;margin-top:6px}
+.qrcard span{color:var(--mut);font-size:14px}
+.qrcard small{font-size:13px;max-width:28ch}
+#print{display:none}
+@media print{
+  body>*{display:none!important}
+  #print{display:flex!important;justify-content:center;align-items:center;min-height:90vh}
+  #print .qrcard{border:2px solid #000;padding:1.2cm}
+  #print .qrimg{width:9cm}
+  #print .qrcard b{font-size:26pt}
+  #print .qrcard span,#print .qrcard small{font-size:14pt;color:#000;max-width:none}
+}

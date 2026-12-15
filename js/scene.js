@@ -1,5 +1,5 @@
 // Livello 3D (Three.js) sopra la mappa: piani separati, aule, scale e percorso.
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js';
+import * as THREE from '../vendor/three.mjs';
 import { H, GAP, TIPI } from './model.js';
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;

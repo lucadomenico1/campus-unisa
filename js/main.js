@@ -1,4 +1,4 @@
-import * as maplibregl from 'https://cdn.jsdelivr.net/npm/maplibre-gl@6.20.0/dist/maplibre-gl.mjs';
+import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs';
 import { CONFIG } from './config.js';
 import { loadCampus } from './data.js';
 import { makeGeo, inside, nearestOnRing } from './geo.js';
@@ -6,6 +6,7 @@ import { buildModel, pointsOf, TIPI, fname, fshort, norm, bname, H, GAP } from '
 import { buildGraph, shortest, describe } from './graph.js';
 import { createScene } from './scene.js';
 import { createStore } from './store.js';
+import { qrSvg } from './qr.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -16,6 +17,14 @@ const st = {
   start: null, startLabel: '', dest: null, me: null, noStairs: false, route: null,
 };
 let campus, geo, model, store, scene, G, map, meMarker = null, version = 0;
+
+/* ---------- Memoria locale (partenza e aule recenti) ---------- */
+const mem = {
+  get(k, d) { try { const v = JSON.parse(localStorage.getItem('campus3d.' + k)); return v ?? d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('campus3d.' + k, JSON.stringify(v)); } catch (e) { /* niente */ } },
+};
+function addRecent(id) { mem.set('recenti', [id, ...mem.get('recenti', []).filter(x => x !== id)].slice(0, 6)); }
+const baseUrl = () => location.href.split('#')[0];
 
 /* ---------- Utilità ---------- */
 let tt;
@@ -50,12 +59,17 @@ async function start() {
     map.addLayer(scene.layer);
     await store.load().catch(e => toast('Database non raggiungibile: ' + e.message));
     rebuild();
+    restoreStart();
     bind();
     accButton();
     sheetHome();
-    const m = location.hash.match(/^#p-(.+)$/);
-    if (m && pointById(decodeURIComponent(m[1]))) openPoint(decodeURIComponent(m[1]));
+    handleHash();
+    window.addEventListener('hashchange', handleHash);
     $('load').classList.add('out');
+    if (store.offline) toast('Sei offline: aule aggiornate al ' + new Date(store.offline).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }));
+    window.addEventListener('offline', () => toast('Sei offline: mappa e percorsi restano disponibili'));
+    window.addEventListener('online', () => { toast('Di nuovo online'); store.load().catch(() => {}); });
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { /* non essenziale */ });
   } catch (e) {
     console.error(e);
     $('load').innerHTML = `<div><h1>Campus 3D</h1><p>Non riesco a caricare il campus: ${esc(e.message)}</p><button id="retry">Riprova</button></div>`;
@@ -170,14 +184,40 @@ function route(fly = true) {
 }
 function clearRoute() { st.route = null; st.dest = null; scene.setRoute(null); sync(); st.sel ? sheetBuilding(model.byId.get(st.sel)) : sheetHome(); }
 function goTo(pid) { st.dest = 'p:' + pid; if (!st.start) sheetStart(); else route(); }
-function setStart(nodeId, label) { st.start = nodeId; st.startLabel = label; if (st.dest) route(); else toast('Partenza: ' + label); }
-function setMe(lngLat, label) {
+function setStart(nodeId, label, quiet) {
+  st.start = nodeId; st.startLabel = label;
+  mem.set('partenza', { start: nodeId, label });
+  if (st.dest) route(); else if (!quiet) toast('Partenza: ' + label);
+}
+function setMe(lngLat, label, quiet) {
   st.me = geo.toLocal(lngLat); st.mode = null;
+  mem.set('partenza', { start: 'me', label, ll: lngLat });
   if (!meMarker) { const el = document.createElement('div'); el.className = 'me'; meMarker = new maplibregl.Marker({ element: el }); }
   meMarker.setLngLat(lngLat).addTo(map);
   G = buildGraph({ campus, geo, model, points: store.points, me: st.me, noStairs: st.noStairs });
   st.start = 'me'; st.startLabel = label;
-  if (st.dest) route(); else { toast('Partenza impostata. Ora cerca l\'aula'); sheetHome(); }
+  if (st.dest) route(); else if (!quiet) { toast('Partenza impostata. Ora cerca l\'aula'); sheetHome(); }
+}
+function restoreStart() {
+  const s = mem.get('partenza', null);
+  if (!s) return;
+  if (s.start === 'me' && Array.isArray(s.ll)) setMe(s.ll, s.label, true);
+  else if (G.nodes.has(s.start)) { st.start = s.start; st.startLabel = s.label; }
+}
+// Link diretti: #p-<id> apre un punto, #da-<id> imposta la partenza (QR «Sei qui»)
+function handleHash() {
+  const m = location.hash.match(/^#(p|da)-(.+)$/);
+  if (!m) return;
+  const id = decodeURIComponent(m[2]), p = pointById(id);
+  if (!p) return toast('Questo punto non esiste più');
+  if (m[1] === 'p') return openPoint(id);
+  const b = model.byId.get(p.osm_id);
+  setStart('p:' + id, `${p.nome} (${bname(b)})`, true);
+  try { history.replaceState(null, '', baseUrl()); } catch (e) { /* ok */ }
+  if (b) { st.sel = b.id; st.focusF = p.piano; sync(); flyToBuilding(b); }
+  sheetHome();
+  toast('Sei a: ' + p.nome + '. Ora cerca l\'aula');
+  $q.focus();
 }
 
 /* ---------- Ricerca ---------- */
@@ -224,8 +264,10 @@ const fromLine = () => st.start ? `<div class="from"><i></i><span>Da: <b>${esc(s
 
 function sheetHome() {
   const local = store.mode === 'local';
+  const rec = mem.get('recenti', []).map(pointById).filter(Boolean);
+  const recHtml = rec.length ? `<div class="fl"><h3><span>Aperte di recente</span></h3><ul class="rl">${rec.map(p => `<li><button data-a="pt" data-id="${esc(p.id)}"><i style="background:${TIPI[p.tipo].col}"></i><span>${esc(p.nome)}</span><small>${esc(bname(model.byId.get(p.osm_id)))} · ${fshort(p.piano)}</small></button></li>`).join('')}</ul></div>` : '';
   sheet('home', `<div><h2>${esc(CONFIG.CAMPUS.name)}</h2><p class="meta">Cerca un'aula in alto o tocca un edificio per aprirne i piani.</p></div>`,
-    `${fromLine()}
+    `${fromLine()}${recHtml}
     <p class="note">${local ? '<b>Modalità prova:</b> le aule che segni restano su questo dispositivo finché non colleghi Supabase.<br>' : ''}Edifici e viali da OpenStreetMap, aule e scale segnate dagli studenti. Mappa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a></p>`);
 }
 function sheetBuilding(b) {
@@ -250,8 +292,20 @@ function sheetPoint(id) {
   const b = model.byId.get(p.osm_id), ok = p.conferme >= 3;
   const canDel = p.own && p.conferme < 3;
   sheet('point', `<div><button class="lnk" data-a="back">← ${esc(bname(b))}</button><h2>${esc(p.nome)}</h2><p class="meta">${TIPI[p.tipo].label} · ${fname(p.piano)}</p><span class="badge ${ok ? '' : 'wait'}">${ok ? '✓ Verificata' : 'Da confermare'} · ${p.conferme} ${p.conferme === 1 ? 'conferma' : 'conferme'}</span></div>${X('back')}`,
-    `<div class="btns"><button class="pri" data-a="goto">Portami qui</button><button data-a="from">Parto da qui</button><button data-a="share">Condividi</button></div>
+    `<div class="btns"><button class="pri" data-a="goto">Portami qui</button><button data-a="from">Parto da qui</button></div>
+     <div class="btns"><button data-a="share">Condividi</button><button data-a="qr">QR code</button></div>
      <div class="btns"><button data-a="ok" ${p.mine ? 'disabled' : ''}>${p.mine ? 'Confermata' : 'Confermo che è qui'}</button><button data-a="move">Sposta</button><button data-a="edit">Modifica</button>${canDel ? '<button data-a="del">Elimina</button>' : ''}</div>`, { id });
+}
+function sheetQR(id, kind) {
+  const p = pointById(id); if (!p) return;
+  const b = model.byId.get(p.osm_id), ent = p.tipo === 'ingresso';
+  const url = baseUrl() + '#' + kind + '-' + encodeURIComponent(id);
+  const sotto = kind === 'da' ? 'Scansiona per partire da qui e trovare la tua aula' : 'Scansiona per vedere dove si trova e come arrivarci';
+  sheet('qr', `<div><h2>QR code</h2><p class="meta">${esc(p.nome)} · ${esc(bname(b))}</p></div>${X('back')}`,
+    `${ent ? `<div class="chips"><button class="chip ${kind === 'da' ? 'on' : ''}" data-a="qrk" data-k="da">Sei qui (partenza)</button><button class="chip ${kind === 'p' ? 'on' : ''}" data-a="qrk" data-k="p">Portami qui</button></div>` : ''}
+     <div class="qrcard" id="qrcard"><div class="qrimg">${qrSvg(url)}</div><b>${kind === 'da' ? 'Sei qui: ' : ''}${esc(p.nome)}</b><span>${esc(bname(b))} · ${fname(p.piano)}</span><small>${sotto}</small></div>
+     <div class="btns"><button class="pri" data-a="print">Stampa</button><button data-a="dlqr">Scarica</button><button data-a="copy">Copia link</button></div>
+     <p class="note">Attaccalo accanto alla porta o all'ingresso, solo dove è consentito.</p>`, { id, kind, url });
 }
 function sheetPoi(o) {
   sheet('poi', `<div><h2>${esc(o.name)}</h2><p class="meta">${o.kind === 'bus' ? 'Fermata bus' : 'Punto del campus'}</p></div>${X('home')}`,
@@ -328,6 +382,7 @@ function openPoint(id) {
   const fly = st.sel !== b.id; st.sel = b.id;
   st.focusF = p.piano; st.mode = null; st.moving = null; sync();
   sheetPoint(id); if (fly) flyToBuilding(b);
+  addRecent(id);
   try { history.replaceState(null, '', '#p-' + encodeURIComponent(id)); } catch (e) { /* ok */ }
 }
 
@@ -364,6 +419,23 @@ async function act(a, t) {
     }
     case 'goto': return goTo(c.id);
     case 'from': { const p = pointById(c.id); setStart('p:' + c.id, p.nome); return st.dest ? null : sheetPoint(c.id); }
+    case 'qr': { const p = pointById(c.id); return sheetQR(c.id, p && p.tipo === 'ingresso' ? 'da' : 'p'); }
+    case 'qrk': return sheetQR(c.id, t.dataset.k);
+    case 'print': {
+      const box = document.createElement('div'); box.id = 'print';
+      box.appendChild($('qrcard').cloneNode(true)); document.body.appendChild(box);
+      try { window.print(); } finally { setTimeout(() => box.remove(), 500); }
+      return;
+    }
+    case 'dlqr': {
+      const svg = $('qrcard').querySelector('svg').outerHTML;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+      a.download = 'qr-' + norm(pointById(c.id).nome).replace(/[^a-z0-9]+/g, '-') + (c.kind === 'da' ? '-partenza' : '') + '.svg';
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      return;
+    }
+    case 'copy': try { await navigator.clipboard.writeText(c.url); toast('Link copiato'); } catch (e) { toast(c.url); } return;
     case 'share': {
       const url = location.href.split('#')[0] + '#p-' + encodeURIComponent(c.id), p = pointById(c.id);
       try { if (navigator.share) await navigator.share({ title: p.nome, url }); else { await navigator.clipboard.writeText(url); toast('Link copiato'); } } catch (e) { /* annullato */ }
