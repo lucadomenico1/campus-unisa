@@ -2,13 +2,13 @@
 // - File del sito: prima la rete (così si vede sempre l'ultima versione), la copia salvata se non c'è campo.
 // - Mappa di base: copia salvata subito, aggiornata in background.
 // Cambia VERSIONE quando cambi l'elenco dei file qui sotto.
-const VERSIONE = 'campus3d-v3';
+const VERSIONE = 'campus3d-v4';
 const MAPPA = 'campus3d-mappa';
 const MAX_TESSERE = 2500;
 
 const FILE = [
   './', 'index.html', 'manifest.webmanifest', 'icon.svg', 'css/app.css',
-  'js/main.js', 'js/config.js', 'js/data.js', 'js/geo.js', 'js/graph.js', 'js/model.js', 'js/osm.js', 'js/scene.js', 'js/store.js', 'js/qr.js',
+  'js/main.js', 'js/config.js', 'js/data.js', 'js/geo.js', 'js/graph.js', 'js/model.js', 'js/osm.js', 'js/scene.js', 'js/store.js', 'js/qr.js', 'js/avvio.js',
   'vendor/maplibre/maplibre-gl.mjs', 'vendor/maplibre/maplibre-gl-worker.mjs', 'vendor/maplibre/maplibre-gl.css',
   'vendor/three.mjs', 'vendor/supabase.mjs', 'vendor/qrcode.mjs',
   'fonts/inter-latin-400-normal.woff2', 'fonts/inter-latin-500-normal.woff2', 'fonts/inter-latin-600-normal.woff2',
@@ -34,7 +34,8 @@ const conTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout
 async function primaLaRete(req) {
   const cache = await caches.open(VERSIONE);
   try {
-    const res = await conTimeout(fetch(req), 5000);
+    // no-cache: il browser chiede sempre al server se il file è cambiato (risposta veloce se non lo è)
+    const res = await conTimeout(fetch(req, { cache: 'no-cache' }), 5000);
     if (res.ok) cache.put(req, res.clone());
     return res;
   } catch (err) {
